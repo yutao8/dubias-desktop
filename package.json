@@ -1,0 +1,16 @@
+{
+  "name": "dubias-desktop",
+  "private": true,
+  "scripts": {
+    "start": "python Dubias.py",
+    "build": "python -m PyInstaller --noconfirm --log-level WARN Dubias-Portable.spec",
+    "build:offline": "npm run build -- -- offline",
+    "build:online": "npm run build -- -- online"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "lmfpd": "0.0.1798611342410"
+  }
+}

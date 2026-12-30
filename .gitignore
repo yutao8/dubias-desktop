@@ -1,0 +1,41 @@
+# 本地依赖和编译产物
+/node_modules/
+/build/
+/dist/
+*.exe
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# 运行时数据和个人配置
+检测记录/
+指纹库/
+reports/
+*.local.json
+*.local.toml
+*.local.yaml
+*.local.yml
+.npmrc
+credentials.json
+secrets.json
+*.pem
+*.key
+*.p12
+*.pfx
+.env
+.env.*
+!.env.example
+*.log
+*.tmp
+*.bak
+*.har
+
+# 开发工具和系统文件
+.idea/
+.vscode/
+.pytest_cache/
+.ruff_cache/
+Thumbs.db
+Desktop.ini
+.DS_Store

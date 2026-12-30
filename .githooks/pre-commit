@@ -1,0 +1,54 @@
+#!/usr/bin/env python
+"""只检查本次提交的 Git 暂存快照，错误信息不输出匹配原文。"""
+import re
+import subprocess
+import sys
+
+
+RULES = {
+    '检测报告': r'"schema"\s*:\s*"fpd-(?:detection(?:-batch)?|tokenizer)-v\d+"',
+    '私钥': r'-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----',
+    '访问令牌': r'\b(?:sk-|gh[pousr]_|github_pat_|npm_)[a-z0-9_-]{12,}',
+    '认证头': r'\b(?:Bearer|Basic)\s+[a-z0-9._~+/=-]{8,}',
+    '硬编码凭据': (
+        r'''\b(?:[\w-]*[_-])?(?:api[_-]?key|password|token|secret|access[_-]?key|authToken)'''
+        r'''["']?\s*[:=]\s*["']?[a-z0-9_./+!@%=-]{8,}(?=["'\s,}&]|$)'''
+    ),
+    '带凭据的地址': r'https?://[^/\s@]+@',
+    '内网地址': r'(?<![\d.])(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d{1,3}){2}\b',
+    '本机绝对路径': r'(?:\b[a-z]:[/\\]+|/(?:home|Users)/)[\w.-]+[/\\]',
+    '个人邮箱': r'\b[\w.+-]+@(?!(?:users\.noreply\.github\.com|example\.(?:com|org|net))\b)[\w.-]+\.[a-z]{2,}\b',
+}
+
+
+def git(*args):
+    return subprocess.check_output(['git', *args])
+
+
+def main():
+    changed = git('diff', '--cached', '--name-only', '--diff-filter=ACMRT', '-z')
+    ignored_paths = git('ls-files', '--cached', '--ignored', '--exclude-from=.gitignore', '-z')
+    ignored = set(ignored_paths.split(b'\0'))
+    blocked = False
+    for raw_path in changed.split(b'\0'):
+        if not raw_path:
+            continue
+        path = raw_path.decode('utf-8')
+        if raw_path in ignored or any(re.search(rule, path, re.I) for rule in RULES.values()):
+            print('发现被忽略的文件或含敏感信息的路径，请核对暂存列表。', file=sys.stderr)
+            blocked = True
+            continue
+        blob = git('cat-file', 'blob', ':' + path)
+        encoding = 'utf-16' if blob.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig'
+        content = blob.decode(encoding, errors='replace')
+        for label, rule in RULES.items():
+            match = re.search(rule, content, re.I | re.M)
+            if match:
+                line = content.count('\n', 0, match.start()) + 1
+                print(f'{path}:{line}  疑似{label}，请脱敏后重新暂存。', file=sys.stderr)
+                blocked = True
+    return int(blocked)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
